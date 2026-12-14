@@ -1,266 +1,233 @@
 <script setup lang="ts">
-import { computed, onMounted, ref } from 'vue'
-
-import ArtistCard from './components/ArtistCard.vue'
-
-import { supabase } from './utils/supabase'
-import type { ArtistWithPerformances } from './utils/interfaces'
-
-type DayFilter = 'all' | 1 | 2
-
-const selectedDay = ref<DayFilter>('all')
-
-const artists = ref<ArtistWithPerformances[]>([])
-
-const isLoading = ref(true)
-const errorMessage = ref('')
-
-async function getArtists() {
-  isLoading.value = true
-  errorMessage.value = ''
-
-  const { data, error } = await supabase
-    .from('artist')
-    .select(`
-      artist_id,
-      name,
-      image,
-      description,
-      genre,
-      performance (
-        day_id
-      )
-    `)
-    .order('name')
-
-  if (error) {
-    console.error('Erreur Supabase :', error)
-
-    errorMessage.value =
-      'Impossible de charger la programmation pour le moment.'
-
-    isLoading.value = false
-
-    return
+import { onMounted } from "vue";
+import NewsletterSignup from "./components/NewsletterSignup.vue";
+import { useFestivalStore } from "./stores/festival";
+const festival = useFestivalStore();
+onMounted(() => festival.load());
+const socialLinks = [
+  {
+    label: "Instagram",
+    url: import.meta.env.VITE_INSTAGRAM_URL,
+    domain: "instagram.com",
+  },
+  {
+    label: "Facebook",
+    url: import.meta.env.VITE_FACEBOOK_URL,
+    domain: "facebook.com",
+  },
+].filter((link) => {
+  try {
+    const url = new URL(link.url);
+    return (
+      url.protocol === "https:" &&
+      (url.hostname === link.domain || url.hostname === `www.${link.domain}`)
+    );
+  } catch {
+    return false;
   }
-
-  artists.value = (data ?? []) as ArtistWithPerformances[]
-
-  isLoading.value = false
-}
-
-onMounted(() => {
-  getArtists()
-})
-
-const filteredArtists = computed(() => {
-  if (selectedDay.value === 'all') {
-    return artists.value
-  }
-
-  return artists.value.filter((artist) =>
-    artist.performance.some(
-      (performance) => performance.day_id === selectedDay.value
-    )
-  )
-})
+});
 </script>
-
 <template>
+  <a class="skip-link" href="#main">Aller au contenu</a>
   <div class="site">
-    <!-- =====================================================
-         HERO
-    ====================================================== -->
-
-    <header class="hero">
-      <img
-        class="hero__logo"
-        src="/images/logo-eskatonfest.webp"
-        alt="Eskatonfest - Goth Dark Symphonic"
+    <nav class="navigation" aria-label="Navigation principale">
+      <RouterLink class="wordmark" to="/" aria-label="Eskatonfest, accueil"
+        >ESKATON<span>FEST</span
+        ><span class="wordmark-star" aria-hidden="true">✦</span></RouterLink
       >
-
-      <div class="hero__event-info">
-        <p class="hero__date">
-          12 — 14 septembre 2027
-        </p>
-
-        <p class="hero__location">
-          Bretagne · France
-        </p>
-
-        <div
-          class="hero__divider"
-          aria-hidden="true"
-        >
-          <span class="hero__divider-line"></span>
-
-          <span class="hero__divider-symbol">
-            ✦
-          </span>
-
-          <span class="hero__divider-line"></span>
-        </div>
-
-        <p class="hero__details">
-          3 jours · 15 artistes · 3 scènes
-        </p>
+      <div class="navigation__links">
+        <RouterLink to="/#programme">Programme</RouterLink
+        ><RouterLink to="/#festival">Affiche</RouterLink
+        ><RouterLink to="/#infos">Infos pratiques</RouterLink>
       </div>
-
-      <a
-        class="primary-button"
-        href="#"
+      <RouterLink class="nav-ticket" to="/billetterie"
+        >Billetterie</RouterLink
       >
-        Acheter mon billet
-      </a>
-    </header>
-
-    <main>
-      <!-- ===================================================
-           AFFICHE
-      ==================================================== -->
-
-      <section class="poster-section">
-        <img
-          class="festival-poster"
-          src="/images/poster-eskatonfest.webp"
-          alt="Affiche officielle Eskatonfest"
-        >
-      </section>
-
-      <!-- ===================================================
-           PROGRAMME
-      ==================================================== -->
-
-      <section
-        id="programme"
-        class="program-section"
-      >
-        <div class="program-container">
-          <header class="program-header">
-            <h1>
-              Programme
-            </h1>
-
-            <p>
-              Line up
-            </p>
-          </header>
-
-          <!-- Filtres -->
-
-          <div
-            class="program-filters"
-            aria-label="Filtrer la programmation"
-          >
-            <button
-              type="button"
-              class="filter-button"
-              :class="{ 'filter-button--active': selectedDay === 'all' }"
-              :aria-pressed="selectedDay === 'all'"
-              @click="selectedDay = 'all'"
-            >
-              Tout
-            </button>
-
-            <button
-              type="button"
-              class="filter-button"
-              :class="{ 'filter-button--active': selectedDay === 1 }"
-              :aria-pressed="selectedDay === 1"
-              @click="selectedDay = 1"
-            >
-              Jour 1
-            </button>
-
-            <button
-              type="button"
-              class="filter-button"
-              :class="{ 'filter-button--active': selectedDay === 2 }"
-              :aria-pressed="selectedDay === 2"
-              @click="selectedDay = 2"
-            >
-              Jour 2
-            </button>
-          </div>
-
-          <!-- Chargement -->
-
-          <p v-if="isLoading">
-            Chargement de la programmation...
-          </p>
-
-          <!-- Erreur -->
-
-          <p
-            v-else-if="errorMessage"
-            role="alert"
-          >
-            {{ errorMessage }}
-          </p>
-
-          <!-- Artistes -->
-
-          <div
-            v-else
-            class="program-grid"
-          >
-            <ArtistCard
-              v-for="artist in filteredArtists"
-              :key="artist.artist_id"
-              :artist="artist"
-            />
-          </div>
-        </div>
-      </section>
+    </nav>
+    <main id="main" tabindex="-1">
+      <RouterView />
     </main>
-
-    <!-- =====================================================
-         FOOTER
-    ====================================================== -->
-
+    <NewsletterSignup />
     <footer class="footer">
-      <div class="footer__socials">
-        <a href="#">
-          Instagram
-        </a>
-
-        <a href="#">
-          Facebook
-        </a>
+      <div class="footer-main">
+        <RouterLink class="wordmark" to="/">ESKATON<span>FEST</span></RouterLink>
       </div>
-
-      <div class="newsletter">
-        <h2>
-          Newsletter
-        </h2>
-
-        <form class="newsletter__form">
-          <label
-            class="sr-only"
-            for="email"
-          >
-            Adresse e-mail
-          </label>
-
-          <input
-            id="email"
-            type="email"
-            placeholder="Votre e-mail"
-          >
-
-          <button type="submit">
-            S'inscrire
-          </button>
-        </form>
+      <div v-if="socialLinks.length" class="footer-socials">
+        <a
+          v-for="link in socialLinks"
+          :key="link.label"
+          :href="link.url"
+          target="_blank"
+          rel="noopener noreferrer"
+          >{{ link.label }} ↗</a
+        >
       </div>
-
-      <a href="mailto:contact@eskatonfest.fr">
-        Contact
-      </a>
-
-      <p>
-        ESKATONFEST | Tous droits réservés
-      </p>
+      <div class="footer-bottom">
+        <p>© {{ new Date().getFullYear() }} Eskatonfest</p>
+        <RouterLink to="/billetterie">Réserver</RouterLink
+        ><RouterLink to="/#infos">Informations pratiques</RouterLink
+        ><RouterLink to="/">Retour en haut ↑</RouterLink>
+      </div>
     </footer>
   </div>
 </template>
+
+<style scoped>
+.nav-ticket.router-link-active {
+  background: #cabf831a;
+}
+
+.footer-socials {
+  display: flex;
+  gap: 24px;
+  padding-bottom: 24px;
+  font-size: 13px;
+}
+.skip-link {
+  position: fixed;
+  top: -80px;
+  left: 16px;
+  background: var(--neutral-a-100);
+  color: #111;
+  padding: 12px;
+  z-index: 30;
+}
+.skip-link:focus {
+  top: 12px;
+}
+.navigation {
+  min-height: 78px;
+  padding: 16px max(28px, calc((100vw - 1120px) / 2));
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 30px;
+  border-bottom: 1px solid #cabf8324;
+  background: #0b1118f5;
+  position: sticky;
+  top: 0;
+  z-index: 10;
+}
+.wordmark {
+  font-family: var(--font-heading);
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-decoration: none;
+  white-space: nowrap;
+  font-size: 17px;
+}
+.wordmark > span {
+  color: var(--gold-400);
+}
+.wordmark-star {
+  margin-left: 14px;
+}
+.navigation__links {
+  display: flex;
+  gap: 28px;
+}
+.navigation__links a {
+  text-decoration: none;
+  color: var(--neutral-a-300);
+  font-size: 12px;
+}
+.navigation__links a:hover {
+  color: var(--gold-300);
+}
+.nav-ticket {
+  text-decoration: none;
+  border: 1px solid #cabf8370;
+  padding: 9px 16px;
+  font-size: 12px;
+  color: var(--gold-300);
+  white-space: nowrap;
+}
+.nav-ticket span {
+  margin-left: 20px;
+}
+.footer {
+  max-width: 1200px;
+  margin: auto;
+  padding: 45px 40px 24px;
+}
+.footer-main {
+  display: flex;
+  gap: 24px;
+  align-items: center;
+  justify-content: space-between;
+  padding-bottom: 32px;
+}
+.footer-main p {
+  color: var(--neutral-a-400);
+  font-family: var(--font-heading);
+  font-style: italic;
+  font-size: 12px;
+  margin: 0;
+}
+.footer-bottom {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 24px;
+  border-top: 1px solid #cabf8324;
+  padding-top: 24px;
+  font-size: 10px;
+  color: var(--neutral-a-400);
+}
+.footer-bottom p {
+  margin: 0 auto 0 0;
+}
+.footer-bottom a {
+  text-decoration: none;
+}
+@media (max-width: 900px) {
+  .navigation {
+    padding-inline: 24px;
+    gap: 16px;
+  }
+  .navigation__links {
+    gap: 16px;
+  }
+  .wordmark-star {
+    display: none;
+  }
+}
+@media (max-width: 640px) {
+  .navigation {
+    flex-wrap: wrap;
+    padding: 12px 16px;
+    gap: 10px;
+  }
+  .wordmark {
+    font-size: 15px;
+  }
+  .navigation__links {
+    order: 3;
+    width: 100%;
+    justify-content: space-between;
+  }
+  .navigation__links a {
+    font-size: 11px;
+  }
+  .nav-ticket {
+    padding: 6px 12px;
+    font-size: 11px;
+  }
+  .nav-ticket span {
+    margin-left: 10px;
+  }
+  .footer {
+    padding: 32px 20px 24px;
+  }
+  .footer-main {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 14px;
+  }
+  .footer-bottom {
+    gap: 14px;
+  }
+  .footer-bottom p {
+    width: 100%;
+  }
+}
+</style>
