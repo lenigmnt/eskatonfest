@@ -1,212 +1,203 @@
 <script setup lang="ts">
-import type { Artist } from '../utils/interfaces'
+import { ref } from "vue";
+import type {
+  ArtistWithPerformances,
+  FestivalDay,
+  Stage,
+} from "../utils/interfaces";
+import { formatDate } from "../utils/format";
 
-defineProps<{
-  artist: Artist
-}>()
+const props = defineProps<{
+  artist: ArtistWithPerformances;
+  days: FestivalDay[];
+  stages: Stage[];
+}>();
+const emit = defineEmits<{ select: [artistId: number] }>();
+const imageFailed = ref(false);
+function dayLabel(dayId: number) {
+  const day = props.days.find((item) => item.day_id === dayId);
+  return day ? day.label || formatDate(day.date) : "Date à préciser";
+}
 </script>
 
 <template>
   <article class="artist-card">
-    <!-- Décoration gothique -->
-
     <img
       class="artist-card__ornament"
       src="/images/ornament-card-top.webp"
       alt=""
       aria-hidden="true"
-    >
-
-    <!-- Image artiste -->
-
+      loading="lazy"
+    />
     <div class="artist-card__image">
       <img
-        v-if="artist.image"
+        v-if="artist.image && !imageFailed"
         :src="artist.image"
         :alt="`Photo de ${artist.name}`"
         loading="lazy"
-      >
-
-      <span v-else>
-        Image artiste
-      </span>
+        @error="imageFailed = true"
+      />
+      <span v-else class="artist-card__placeholder" aria-hidden="true">✦</span>
     </div>
-
-    <!-- Informations artiste -->
-
     <div class="artist-card__content">
-      <h2 class="artist-card__title">
-        {{ artist.name }}
-      </h2>
-
-      <p
-        v-if="artist.genre"
-        class="artist-card__genre"
-      >
-        {{ artist.genre }}
-      </p>
-
-      <p
-        v-if="artist.description"
-        class="artist-card__description"
-      >
+      <h3>
+        <button
+          class="artist-card__open"
+          type="button"
+          :aria-label="`Découvrir ${artist.name}`"
+          aria-haspopup="dialog"
+          @click="emit('select', artist.artist_id)"
+        >
+          {{ artist.name }}
+        </button>
+      </h3>
+      <p v-if="artist.genre" class="artist-card__genre">{{ artist.genre }}</p>
+      <p v-if="artist.description" class="artist-card__description">
         {{ artist.description }}
       </p>
+      <ul class="artist-card__slots" aria-label="Concerts">
+        <li v-for="slot in artist.performance" :key="slot.performance_id">
+          <span>{{ dayLabel(slot.day_id) }}</span>
+          <strong
+            >{{ slot.start_time.slice(0, 5) }} —
+            {{ slot.end_time.slice(0, 5) }}</strong
+          >
+          <small>{{
+            stages.find((stage) => stage.stage_id === slot.stage_id)?.name ||
+            "Scène à préciser"
+          }}</small>
+        </li>
+      </ul>
+      <span class="artist-card__more" aria-hidden="true"
+        >Découvrir l’artiste ↗</span
+      >
     </div>
   </article>
 </template>
 
 <style scoped>
-/* =========================================================
-   ARTIST CARD
-   ========================================================= */
+.artist-card__open {
+  border: 0;
+  padding: 0;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+}
+.artist-card__open::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: 6px;
+}
+.artist-card:focus-within {
+  outline: 2px solid var(--gold-400);
+  outline-offset: 5px;
+}
+.artist-card:hover {
+  border-color: var(--gold-300);
+}
+.artist-card__open:hover {
+  color: var(--gold-300);
+}
+.artist-card__description {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 3;
+  overflow: hidden;
+}
+.artist-card__more {
+  display: block;
+  margin-top: 18px;
+  font-size: 12px;
+  color: var(--gold-300);
+}
 
 .artist-card {
   position: relative;
-
-  margin-top: 55px;
-
-  overflow: visible;
-
-  background: var(--wine-900);
-
-  border:
-    var(--border-050)
-    solid
-    var(--color-accent-default);
-
-  border-radius: var(--radius-200);
+  margin-top: 42px;
+  background: #351519;
+  border: 1px solid #b5a34a66;
+  border-radius: 6px;
+  min-width: 0;
 }
-
-
-/* =========================================================
-   ORNEMENT
-   ========================================================= */
-
 .artist-card__ornament {
   position: absolute;
-
-  top: -55px;
+  top: -42px;
   left: 50%;
-
-  width: 115%;
-  max-width: none;
-  height: auto;
-
   transform: translateX(-50%);
-
-  z-index: 3;
-
+  width: 112%;
+  max-width: none;
+  z-index: 2;
   pointer-events: none;
-  user-select: none;
 }
-
-
-/* =========================================================
-   IMAGE
-   ========================================================= */
-
 .artist-card__image {
-  position: relative;
-
-  aspect-ratio: 16 / 9;
-
-  display: flex;
-  align-items: center;
-  justify-content: center;
-
+  aspect-ratio: 16 / 10;
   overflow: hidden;
-
-  background: var(--neutral-a-100);
-  color: var(--neutral-a-700);
-
-  border-radius:
-    var(--radius-200)
-    var(--radius-200)
-    0
-    0;
-
-  font-family: var(--font-body);
-  font-size: var(--font-size-small);
-  line-height: var(--line-height-small);
+  background: #1e2630;
+  border-radius: 6px 6px 0 0;
+  display: grid;
+  place-items: center;
 }
-
 .artist-card__image img {
-  display: block;
-
   width: 100%;
   height: 100%;
-
   object-fit: cover;
+  object-position: center top;
 }
-
-.artist-card__image span {
-  position: relative;
-
-  z-index: 1;
+.artist-card__placeholder {
+  color: var(--gold-600);
+  font-size: 48px;
 }
-
-
-/* =========================================================
-   CONTENT
-   ========================================================= */
-
 .artist-card__content {
-  padding: var(--spacing-400);
+  padding: 22px;
 }
-
-.artist-card__title {
-  margin:
-    0
-    0
-    var(--spacing-300);
-
-  color: var(--color-text-primary);
-
-  font-family: var(--font-body);
-  font-size: var(--font-size-medium);
-  font-weight: var(--font-weight-semibold);
-  line-height: var(--line-height-medium);
-}
-
 .artist-card__genre {
-  margin:
-    0
-    0
-    var(--spacing-200);
-
-  color: var(--color-accent-default);
-
-  font-family: var(--font-body);
-  font-size: var(--font-size-small);
-  font-weight: var(--font-weight-semibold);
-  line-height: var(--line-height-small);
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--gold-600);
+  margin-bottom: 8px;
 }
-
+.artist-card h3 {
+  font-family: var(--font-body);
+  margin: 0 0 14px;
+  font-size: 20px;
+  overflow-wrap: anywhere;
+}
 .artist-card__description {
-  margin: 0;
-
-  color: var(--color-text-secondary);
-
-  font-family: var(--font-body);
-  font-size: var(--font-size-small);
-  font-weight: var(--font-weight-regular);
-  line-height: var(--line-height-small);
+  font-size: 12px;
+  line-height: 1.8;
+  color: var(--neutral-a-300);
 }
-
-
-/* =========================================================
-   MOBILE
-   ========================================================= */
-
-@media (max-width: 600px) {
+.artist-card__slots {
+  list-style: none;
+  padding: 14px 0 0;
+  margin: 18px 0 0;
+  border-top: 1px solid #cabf8324;
+}
+.artist-card__slots li {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 2px 8px;
+  font-size: 10px;
+  padding-top: 6px;
+}
+.artist-card__slots strong {
+  color: var(--gold-300);
+  font-weight: 400;
+}
+.artist-card__slots small {
+  flex-basis: 100%;
+  color: var(--neutral-a-400);
+}
+@media (max-width: 640px) {
   .artist-card {
-    margin-top: 65px;
+    margin-top: 46px;
   }
-
   .artist-card__ornament {
-    top: -65px;
-    width: 116%;
+    top: -46px;
+    width: 110%;
   }
 }
 </style>
